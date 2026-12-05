@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NISHATYLAS — Cinematic Brand Film</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;background:#000;overflow:hidden;font-family:Inter,system-ui,sans-serif;color:#fff}
+#stage{position:fixed;inset:0}
+canvas{display:block}
+
+/* cinematic overlays */
+.vignette{position:fixed;inset:0;pointer-events:none;z-index:5;
+  background:radial-gradient(ellipse at center,transparent 45%,rgba(0,0,0,.85) 100%)}
+.grain{position:fixed;inset:-50%;z-index:6;pointer-events:none;opacity:.05;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+  animation:grain 1.2s steps(4) infinite}
+@keyframes grain{0%{transform:translate(0,0)}25%{transform:translate(-2%,1%)}50%{transform:translate(1%,-2%)}75%{transform:translate(-1%,2%)}100%{transform:translate(2%,-1%)}}
+.bar{position:fixed;left:0;right:0;height:7vh;background:#000;z-index:7;pointer-events:none}
+.bar.top{top:0}.bar.bottom{bottom:0}
+
+/* brand reveal */
+#brand{position:fixed;inset:0;display:grid;place-items:center;z-index:8;pointer-events:none;opacity:0}
+#brand .name{font-family:Cinzel,serif;font-weight:900;font-size:clamp(38px,9vw,140px);letter-spacing:.22em;
+  text-align:center;padding-left:.22em;
+  background:linear-gradient(180deg,#ffffff 0%,#e9e4ff 40%,#b9a9ff 70%,#8a6bff 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 0 18px rgba(168,85,247,.75)) drop-shadow(0 0 60px rgba(124,58,237,.5))}
+#brand .tag{margin-top:18px;text-align:center;font-size:clamp(10px,1.4vw,16px);letter-spacing:.55em;color:#c9b8ff;
+  text-transform:uppercase;opacity:.9;padding-left:.55em}
+
+/* UI */
+#ui{position:fixed;inset:0;z-index:9;pointer-events:none}
+#skip{position:absolute;top:calc(7vh + 22px);right:26px;pointer-events:auto;cursor:pointer;
+  padding:10px 20px;border-radius:999px;border:1px solid rgba(168,85,247,.4);background:rgba(10,6,18,.5);
+  color:#e9e4ff;font-size:12px;letter-spacing:2px;text-transform:uppercase;backdrop-filter:blur(10px);transition:.3s}
+#skip:hover{background:rgba(168,85,247,.25);border-color:#a855f7}
+#enter{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;opacity:0;transition:opacity 1s}
+#enter a{pointer-events:auto;padding:16px 44px;border-radius:999px;border:1px solid #a855f7;color:#fff;
+  font-family:Cinzel,serif;font-weight:700;letter-spacing:.18em;text-transform:uppercase;font-size:15px;
+  background:linear-gradient(120deg,rgba(168,85,247,.25),rgba(217,70,239,.2));box-shadow:0 0 40px rgba(168,85,247,.6);
+  backdrop-filter:blur(12px);transition:.35s;text-decoration:none}
+#enter a:hover{transform:translateY(-3px);box-shadow:0 0 70px rgba(168,85,247,.9);background:linear-gradient(120deg,#a855f7,#d946ef)}
+#progress{position:absolute;bottom:calc(7vh + 26px);left:50%;transform:translateX(-50%);width:min(360px,60vw);height:2px;
+  background:rgba(255,255,255,.12);border-radius:2px;overflow:hidden}
+#progress i{display:block;height:100%;width:0;background:linear-gradient(90deg,#a855f7,#d946ef);box-shadow:0 0 12px #a855f7}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div class="vignette"></div>
+<div class="grain"></div>
+<div class="bar top"></div>
+<div class="bar bottom"></div>
+
+<div id="brand">
+  <div>
+    <div class="name">NISHATYLAS</div>
+    <div class="tag">Luxury · Reimagined</div>
+  </div>
+</div>
+
+<div id="ui">
+  <div id="skip">Skip</div>
+  <div id="enter"><a href="index.html">Enter NISHATYLAS</a></div>
+  <div id="progress"><i></i></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* ============================================================
+   NISHATYLAS — CINEMATIC BRAND FILM
+   5 scenes, real-time 3D. Black + royal purple.
+   ============================================================ */
+const stage = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth, innerHeight);
+stage.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x050208, 0.018);
+
+const camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.1, 400);
+camera.position.set(0, 1.6, 9);
+
+/* ---------- soft round particle texture ---------- */
+function discTexture(){
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d');
+  const grd = g.createRadialGradient(32,32,0,32,32,32);
+  grd.addColorStop(0,'rgba(255,255,255,1)');
+  grd.addColorStop(.4,'rgba(255,255,255,.6)');
+  grd.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle = grd; g.fillRect(0,0,64,64);
+  return new THREE.CanvasTexture(c);
+}
+const disc = discTexture();
+
+/* ---------- lights ---------- */
+scene.add(new THREE.AmbientLight(0x221133, .6));
+const key = new THREE.PointLight(0xa855f7, 2.2, 120); key.position.set(6,10,10); scene.add(key);
+const rim = new THREE.PointLight(0xd946ef, 1.8, 120); rim.position.set(-8,6,-20); scene.add(rim);
+const fill = new THREE.PointLight(0x7c3aed, 1.4, 140); fill.position.set(0,4,-60); scene.add(fill);
+
+/* ============================================================
+   SCENE 1 — floating purple particles
+   ============================================================ */
+const bgCount = 1600;
+const bgGeo = new THREE.BufferGeometry();
+const bgPos = new Float32Array(bgCount*3);
+for(let i=0;i<bgCount;i++){
+  bgPos[i*3]   = (Math.random()-.5)*60;
+  bgPos[i*3+1] = (Math.random()-.5)*40;
+  bgPos[i*3+2] = (Math.random()-.5)*60 - 10;
+}
+bgGeo.setAttribute('position', new THREE.BufferAttribute(bgPos,3));
+const bgMat = new THREE.PointsMaterial({size:.28, map:disc, color:0xa855f7, transparent:true,
+  opacity:0, blending:THREE.AdditiveBlending, depthWrite:false});
+const bgPoints = new THREE.Points(bgGeo, bgMat);
+scene.add(bgPoints);
+
+/* ============================================================
+   SCENE 2 — luxury purple particle butterfly
+   ============================================================ */
+function butterflyPoints(sign){
+  const pts = [];
+  for(let t=0; t<=Math.PI*2; t+=0.02){
+    const r = Math.exp(Math.cos(t)) - 2*Math.cos(4*t) - Math.pow(Math.sin(t/12),5);
+    const x = Math.sin(t)*r;
+    const y = Math.cos(t)*r;
+    if((sign>0 && x>=0) || (sign<0 && x<=0)){
+      pts.push(x*0.42, y*0.42, (Math.random()-.5)*0.15);
+    }
+  }
+  return pts;
+}
+function makeWing(sign){
+  const arr = butterflyPoints(sign);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(arr,3));
+  const m = new THREE.PointsMaterial({size:.16, map:disc, color:0xc084ff, transparent:true,
+    opacity:0, blending:THREE.AdditiveBlending, depthWrite:false});
+  return new THREE.Points(g,m);
+}
+const butterfly = new THREE.Group();
+const wingL = makeWing(-1), wingR = makeWing(1);
+butterfly.add(wingL); butterfly.add(wingR);
+butterfly.position.set(0,1.2,2);
+scene.add(butterfly);
+
+/* emitted sparkles from wings */
+const emitCount = 500;
+const emitGeo = new THREE.BufferGeometry();
+const emitPos = new Float32Array(emitCount*3);
+const emitVel = [];
+for(let i=0;i<emitCount;i++){
+  emitPos[i*3]=0; emitPos[i*3+1]=-999; emitPos[i*3+2]=0;
+  emitVel.push(new THREE.Vector3());
+}
+emitGeo.setAttribute('position', new THREE.BufferAttribute(emitPos,3));
+const emitMat = new THREE.PointsMaterial({size:.14, map:disc, color:0xd946ef, transparent:true,
+  opacity:0, blending:THREE.AdditiveBlending, depthWrite:false});
+const emitPoints = new THREE.Points(emitGeo, emitMat);
+scene.add(emitPoints);
+let emitLife = new Float32Array(emitCount);
+
+/* ============================================================
+   SCENES 3 & 5 — futuristic luxury environment
+   glossy black floor + purple neon architecture
+   ============================================================ */
+const world = new THREE.Group();
+scene.add(world);
+
+/* floor */
+const floorMat = new THREE.MeshStandardMaterial({color:0x050208, metalness:.9, roughness:.15});
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(200,200), floorMat);
+floor.rotation.x = -Math.PI/2; floor.position.y = 0;
+world.add(floor);
+
+/* neon grid on floor */
+const grid = new THREE.GridHelper(200, 80, 0xa855f7, 0x2a1550);
+grid.material.transparent = true; grid.material.opacity = 0;
+grid.position.y = 0.02;
+world.add(grid);
+
+/* architecture: corridor of glossy pillars with neon edges */
+const archMat = new THREE.MeshStandardMaterial({color:0x0a0612, metalness:1, roughness:.1});
+const neonMat = new THREE.MeshBasicMaterial({color:0xa855f7, transparent:true, opacity:0});
+const structures = [];
+function pillar(x,z,h){
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.4,h,1.4), archMat);
+  body.position.y = h/2; g.add(body);
+  const edge = new THREE.Mesh(new THREE.BoxGeometry(1.5,h,1.5),
+    new THREE.MeshBasicMaterial({color:0xd946ef, transparent:true, opacity:0, wireframe:true}));
+  edge.position.y = h/2; g.add(edge);
+  g.position.set(x,0,z);
+  g.userData.edge = edge;
+  world.add(g); structures.push(g);
+  return g;
+}
+for(let z=4; z>=-90; z-=10){
+  pillar(-7, z, 12 + Math.random()*4);
+  pillar(7, z, 12 + Math.random()*4);
+}
+/* grand portal / ring at the end */
+const ringMat = new THREE.MeshStandardMaterial({color:0x0a0612, metalness:1, roughness:.1,
+  emissive:0x7c3aed, emissiveIntensity:0});
+const ring = new THREE.Mesh(new THREE.TorusGeometry(10,1.2,24,80), ringMat);
+ring.position.set(0,10,-92);
+world.add(ring);
+/* grand hall monoliths (scene 5) */
+const monoliths = [];
+for(let i=0;i<10;i++){
+  const h = 20 + Math.random()*30;
+  const m = new THREE.Mesh(new THREE.BoxGeometry(3,h,3), archMat);
+  const a = (i/10)*Math.PI*2;
+  m.position.set(Math.cos(a)*34, h/2, -92 + Math.sin(a)*34);
+  world.add(m); monoliths.push(m);
+}
+/* fake reflections: mirrored dim copies of structures */
+const reflections = new THREE.Group();
+structures.forEach(s=>{
+  const r = s.clone();
+  r.scale.y = -1;
+  r.position.y = 0;
+  r.traverse(o=>{ if(o.material){ o.material = o.material.clone(); o.material.transparent=true; o.material.opacity=0; }});
+  reflections.add(r);
+});
+world.add(reflections);
+
+/* ============================================================
+   TIMELINE
+   ============================================================ */
+const DUR = 26;            // total seconds
+const clock = new THREE.Clock();
+let t = 0, finished = false;
+
+const brandEl = document.getElementById('brand');
+const enterEl = document.getElementById('enter');
+const progEl  = document.querySelector('#progress i');
+const skipEl  = document.getElementById('skip');
+
+function smooth(a,b,x){ x = Math.min(1,Math.max(0,(x-a)/(b-a))); return x*x*(3-2*x); }
+function lerp(a,b,x){ return a+(b-a)*x; }
+
+/* camera keyframes: [time, x,y,z] */
+const camKeys = [
+  [0,   0,1.6, 9],
+  [4,   0,1.6, 8],
+  [8,   0,1.6, 6],
+  [14,  0,1.7,-40],
+  [18,  0,2.0,-58],
+  [22,  0,3.0,-78],
+  [26,  0,3.4,-88]
+];
+function camAt(time){
+  for(let i=0;i<camKeys.length-1;i++){
+    const [ta,xa,ya,za]=camKeys[i], [tb,xb,yb,zb]=camKeys[i+1];
+    if(time>=ta && time<=tb){
+      const k = smooth(ta,tb,time);
+      return [lerp(xa,xb,k), lerp(ya,yb,k), lerp(za,zb,k)];
+    }
+  }
+  const last = camKeys[camKeys.length-1];
+  return [last[1],last[2],last[3]];
+}
+
+function updateScene(time){
+  /* camera */
+  const [cx,cy,cz] = camAt(time);
+  camera.position.set(cx,cy,cz);
+  /* subtle drift + look ahead */
+  camera.position.x += Math.sin(time*.3)*.15;
+  camera.lookAt(0, lerp(1.4,8, smooth(16,24,time)), cz-6);
+
+  /* SCENE 1: bg particles fade in (0-4) */
+  bgMat.opacity = smooth(0,3.5,time) * (1 - smooth(20,25,time)*.4);
+  bgPoints.rotation.y = time*.02;
+
+  /* SCENE 2: butterfly (3.5-9) */
+  const bIn = smooth(3.5,5.5,time);
+  const bOut = 1 - smooth(8,10,time);
+  const bVis = bIn*bOut;
+  wingL.material.opacity = bVis; wingR.material.opacity = bVis;
+  butterfly.visible = bVis>0.01;
+  /* flap */
+  const flap = Math.sin(time*6)*.9;
+  wingL.rotation.y = flap; wingR.rotation.y = -flap;
+  butterfly.position.y = 1.2 + Math.sin(time*1.5)*.15;
+  butterfly.rotation.y = Math.sin(time*.6)*.4;
+  /* emit sparkles while visible */
+  emitMat.opacity = bVis;
+  if(bVis>0.05){
+    for(let i=0;i<emitCount;i++){
+      if(emitLife[i]<=0 && Math.random()<.06){
+        emitLife[i] = 1+Math.random();
+        emitPos[i*3]   = butterfly.position.x + (Math.random()-.5)*3;
+        emitPos[i*3+1] = butterfly.position.y + (Math.random()-.5)*2;
+        emitPos[i*3+2] = butterfly.position.z + (Math.random()-.5)*1;
+        emitVel[i].set((Math.random()-.5)*.02, (Math.random()-.2)*.02, (Math.random()-.5)*.02);
+      }
+    }
+  }
+  for(let i=0;i<emitCount;i++){
+    if(emitLife[i]>0){
+      emitLife[i]-=0.016;
+      emitPos[i*3]   += emitVel[i].x;
+      emitPos[i*3+1] += emitVel[i].y;
+      emitPos[i*3+2] += emitVel[i].z;
+      if(emitLife[i]<=0){ emitPos[i*3+1]=-999; }
+    }
+  }
+  emitGeo.attributes.position.needsUpdate = true;
+
+  /* SCENE 3/5: environment reveal */
+  const envIn = smooth(8,13,time);
+  grid.material.opacity = envIn*.5;
+  neonMat.opacity = envIn;
+  structures.forEach(s=>{ s.userData.edge.material.opacity = envIn*.9; });
+  ringMat.emissiveIntensity = envIn*1.6;
+  reflections.children.forEach(r=>r.traverse(o=>{ if(o.material) o.material.opacity = envIn*.18; }));
+
+  /* SCENE 4: brand name (15-20) */
+  const bName = smooth(15,18,time) * (1 - smooth(24,26,time)*.0);
+  brandEl.style.opacity = smooth(15,18,time);
+  brandEl.style.transform = 'scale('+lerp(1.08,1,smooth(15,19,time))+')';
+  brandEl.style.filter = 'blur('+lerp(8,0,smooth(15,18.5,time))+'px)';
+
+  /* progress + finish */
+  progEl.style.width = Math.min(100,(time/DUR)*100)+'%';
+  if(time>=DUR && !finished){ finish(); }
+}
+
+function finish(){
+  finished = true;
+  enterEl.style.opacity = 1;
+  brandEl.style.opacity = 0;
+}
+
+/* skip */
+skipEl.addEventListener('click', ()=>{ t = DUR; finish(); });
+
+/* loop */
+function animate(){
+  requestAnimationFrame(animate);
+  if(!finished){ t += Math.min(clock.getDelta(), 0.05); }
+  updateScene(Math.min(t, DUR));
+  renderer.render(scene, camera);
+}
+animate();
+
+/* resize */
+addEventListener('resize', ()=>{
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>
